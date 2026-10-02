@@ -41,7 +41,7 @@ const menuItems = [
   {
     label: "Calculadora",
     href: ROUTES.CALCULADORA,
-    description: "Tarjeta Visa o Mastercard Bancarizadas",
+    description: "Tarjetas Visa o Mastercard Bancarizadas",
     icon: Calculator,
   },
 ]
