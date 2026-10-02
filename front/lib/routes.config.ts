@@ -50,6 +50,9 @@ export const ROUTES = {
   // - Permite editar pedidos no procesados (POV_CVTA = "N")
   MIS_PEDIDOS: '/mis-pedidos',
 
+  // Sección: Calculadora
+  CALCULADORA: '/calculadora',
+
   // Sección: Importar Datos
   // - Cuentas Bancarias (imp_dato1)
   // - Financieras (imp_dato2)
