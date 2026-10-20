@@ -157,6 +157,7 @@ REST_FRAMEWORK = {
 # CORS (IMPORTANTE PARA FRONTEND)
 # ================================================================
 CORS_ALLOWED_ORIGINS = [
+    "https://app.centromotos.com.ar", #nuevo dominio del front 20/10/26
     "https://www.centromotos.com.ar",
     "https://centromotos.com.ar",
     "https://estadisticas-cm.vercel.app", #agregado 1/6/26 de estadisticas
@@ -166,6 +167,7 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 CSRF_TRUSTED_ORIGINS = [
+    "https://app.centromotos.com.ar", #nuevo dominio del front 20/10/26
     "https://www.centromotos.com.ar",
     "https://centromotos.com.ar",
     "https://centro-motos-web2.vercel.app",
