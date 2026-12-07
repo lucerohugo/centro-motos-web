@@ -1,7 +1,7 @@
 'use client'
 
 import Link from "next/link"
-import { FileText, Package, CreditCard, ChevronRight, UserCheck, LogOut, Loader2, ClipboardList, Settings, Upload, X, Trash2, BarChart3, TrendingUp, Calculator } from "lucide-react"
+import { FileText, Package, CreditCard, ChevronRight, UserCheck, LogOut, Loader2, ClipboardList, Settings, Upload, X, Trash2, BarChart3, TrendingUp, Calculator, ShieldCheck } from "lucide-react"
 import { ThemeToggle } from "@/components/theme-toggle"
 import { ROUTES } from "@/lib/routes.config"
 import { useState, useEffect } from "react"
@@ -43,6 +43,12 @@ const menuItems = [
     href: ROUTES.CALCULADORA,
     description: "Tarjetas Visa o Mastercard Bancarizadas",
     icon: Calculator,
+  },
+  {
+    label: "Pedido Garantias",
+    href: ROUTES.MIS_GARANTIAS,
+    description: "Nuevos reclamos y estado de garantias",
+    icon: ShieldCheck,
   },
 ]
 

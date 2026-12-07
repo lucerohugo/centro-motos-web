@@ -2,12 +2,15 @@ from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action, api_view, parser_classes
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django_filters.rest_framework import DjangoFilterBackend
 from django.db import IntegrityError, transaction
 from django.http import FileResponse
 
 from django.contrib.auth.hashers import check_password
+from django.contrib.auth import authenticate
+from django.utils import timezone
+from .auth_admin import AdminTokenAuthentication, EsAdminCentroMotos, generar_token_admin
 import logging
 
 from .models import *
@@ -199,6 +202,7 @@ class ArticuloViewSet(BulkCreateMixin, BaseViewSet):
     serializer_class = ArticuloSerializer
     lookup_field_name = "art_codi"
     pagination_class = None
+    filterset_fields = ['mar_codi']  # GET /articulos/?mar_codi=1
 
 
 # ================================================================
@@ -984,3 +988,95 @@ class ImportarDatosViewSet(BaseViewSet):
             return Response(serializer.data, status=status.HTTP_200_OK)
         except ImportarDatos.DoesNotExist:
             return Response({'error': 'No hay importaciones'}, status=status.HTTP_404_NOT_FOUND)
+
+
+
+# ================================================================
+# GARANTÍAS
+# ================================================================
+class GarantiaViewSet(BaseViewSet):
+    """
+    Pedidos de garantía (acepta multipart para fotos/videos).
+
+    Revendedor:
+      POST   /garantias/                      crea (gar_fcre = ahora)
+      PATCH  /garantias/{id}/                 edita, solo si sigue Pendiente
+    Centro Motos (header Authorization: Token <token>):
+      POST   /garantias/admin_login/          {username, password} -> token
+      GET    /garantias/admin_me/             valida el token
+      POST   /garantias/{id}/cambiar_estado/  {gar_esta} (gar_fmod = ahora)
+    """
+    queryset = Garantia.objects.select_related(
+        'rev_codi', 'loc_codi__pci_codi', 'mar_codi', 'art_codi', 'col_codi', 'col_piez', 'gar_umod'
+    ).prefetch_related('archivos').all()
+    serializer_class = GarantiaSerializer
+    parser_classes = (MultiPartParser, FormParser, JSONParser)
+    authentication_classes = [AdminTokenAuthentication]
+    filterset_fields = ['rev_codi', 'gar_esta', 'mar_codi']  # GET /garantias/?rev_codi=26
+    search_fields = ['gar_conc', 'gar_nomb', 'gar_ndoc', 'gar_ncha', 'gar_nmot', 'rev_codi__rev_nomb']
+    ordering_fields = ['gar_codi', 'gar_fcre', 'gar_fmod', 'gar_esta']
+
+    def _validar_edicion_revendedor(self, request, instance):
+        """Devuelve un Response de error si el revendedor no puede tocar el pedido."""
+        if not instance.editable_por_revendedor:
+            return Response(
+                {'error': f'El pedido ya fue procesado por Centro Motos ({instance.get_gar_esta_display()}) y no se puede modificar'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        rev = request.data.get('rev_codi')
+        if not rev or str(rev) != str(instance.rev_codi_id):
+            return Response({'error': 'El pedido no pertenece a este revendedor'}, status=status.HTTP_403_FORBIDDEN)
+        return None
+
+    def update(self, request, *args, **kwargs):
+        error = self._validar_edicion_revendedor(request, self.get_object())
+        if error:
+            return error
+        return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        """DELETE /garantias/{id}/?rev_codi=N  (solo el dueño y solo si sigue Pendiente)"""
+        instance = self.get_object()
+        if not instance.editable_por_revendedor:
+            return Response(
+                {'error': f'El pedido ya fue procesado por Centro Motos ({instance.get_gar_esta_display()}) y no se puede eliminar'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        rev = request.query_params.get('rev_codi')
+        if not rev or str(rev) != str(instance.rev_codi_id):
+            return Response({'error': 'El pedido no pertenece a este revendedor'}, status=status.HTTP_403_FORBIDDEN)
+        # Borrar también las fotos/videos del almacenamiento
+        for archivo in instance.archivos.all():
+            archivo.gaa_arch.delete(save=False)
+        return super().destroy(request, *args, **kwargs)
+
+    @action(detail=False, methods=['post'], authentication_classes=[], permission_classes=[])
+    def admin_login(self, request):
+        username = (request.data.get('username') or '').strip()
+        password = request.data.get('password') or ''
+        if not username or not password:
+            return Response({'error': 'Usuario y clave requeridos'}, status=status.HTTP_400_BAD_REQUEST)
+        user = authenticate(request, username=username, password=password)
+        if not user or not user.is_active or not user.is_staff:
+            return Response({'error': 'Usuario o clave incorrectos'}, status=status.HTTP_401_UNAUTHORIZED)
+        return Response({
+            'token': generar_token_admin(user),
+            'usuario': {'id': user.pk, 'username': user.username, 'nombre': user.get_full_name() or user.username},
+        })
+
+    @action(detail=False, methods=['get'], permission_classes=[EsAdminCentroMotos])
+    def admin_me(self, request):
+        u = request.user
+        return Response({'id': u.pk, 'username': u.username, 'nombre': u.get_full_name() or u.username})
+
+    @action(detail=True, methods=['post'], permission_classes=[EsAdminCentroMotos])
+    def cambiar_estado(self, request, pk=None):
+        garantia = self.get_object()
+        estado = request.data.get('gar_esta')
+        if estado not in dict(Garantia.ESTADOS):
+            return Response({'error': 'Estado inválido'}, status=status.HTTP_400_BAD_REQUEST)
+        garantia.gar_esta = estado
+        garantia.gar_fmod = timezone.now()
+        garantia.gar_umod = request.user
+        garantia.save(update_fields=['gar_esta', 'gar_fmod', 'gar_umod'])
+        return Response(self.get_serializer(garantia).data)

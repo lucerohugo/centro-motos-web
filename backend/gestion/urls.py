@@ -6,7 +6,7 @@ from .views import (
     RevendedorViewSet, ClientesViewSet, ArticuloViewSet,
     UsuarioViewSet, PedidosViewSet, CondicionIvaViewSet, StockViewSet, StockListViewSet,
     ConfirmacionVentaViewSet, GeneralViewSet, FiltroRevendedorViewSet, ValorFiltroStockViewSet,
-    ImportarDatosViewSet,
+    ImportarDatosViewSet, GarantiaViewSet,
     importar_datos, get_revendedor_logo, upload_revendedor_logo, delete_revendedor_logo
 )
 
@@ -52,6 +52,9 @@ router.register(r'valores-filtro-stock', ValorFiltroStockViewSet, basename='valo
 
 # Importar datos (PDFs)
 router.register(r'importar-datos', ImportarDatosViewSet, basename='importar-datos')
+
+# Garantías
+router.register(r'garantias', GarantiaViewSet, basename='garantia')
 
 urlpatterns = [
     path('', include(router.urls)),

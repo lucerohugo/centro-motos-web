@@ -5,6 +5,8 @@ import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { validarLogin, useGeneral } from '@/lib/use-dbf'
 import { ThemeToggle } from '@/components/theme-toggle'
+import Link from 'next/link'
+import { ROUTES } from '@/lib/routes.config'
 
 interface RevendedorData {
   id: number
@@ -168,6 +170,13 @@ export function LoginForm({ onLoginSuccess, isOpen }: LoginFormProps) {
             )}
           </button>
         </form>
+
+        <Link
+          href={ROUTES.ADMIN_GARANTIAS}
+          className="mt-6 block text-center text-[11px] text-muted-foreground hover:text-foreground hover:underline"
+        >
+          Ingreso Centro Motos (administración)
+        </Link>
       </div>
     </div>
   )

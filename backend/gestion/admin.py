@@ -3,7 +3,7 @@ from .models import (
     Provincia, Localidad, Marca, Rubro, Subrubro, Color, Comprobante,
     CondicionIva, Articulos, Revendedor, Stock, ConfirmacionVenta,
     Clientes, Pedidos, General, Usuario, FiltroRevendedor, ValorFiltroStock,
-    ImportarDatos
+    ImportarDatos, Garantia, GarantiaArchivo
 )
 
 
@@ -361,3 +361,30 @@ class ImportarDatosAdmin(admin.ModelAdmin):
         cantidad = sum(1 for a in archivos if a)
         return f"{cantidad}/5"
     archivos_cargados.short_description = "Archivos cargados"
+
+
+# ================================================================
+# GARANTÍAS
+# ================================================================
+class GarantiaArchivoInline(admin.TabularInline):
+    model = GarantiaArchivo
+    extra = 0
+
+
+@admin.register(Garantia)
+class GarantiaAdmin(admin.ModelAdmin):
+    inlines = [GarantiaArchivoInline]
+    list_display = ['gar_codi', 'gar_fcre', 'rev_codi', 'gar_conc', 'gar_nomb', 'mar_codi', 'art_codi', 'gar_piez', 'gar_esta', 'gar_fmod', 'gar_umod']
+    list_filter = ['gar_esta', 'mar_codi', 'gar_fech']
+    list_editable = ['gar_esta']
+    search_fields = ['gar_conc', 'gar_nomb', 'gar_ndoc', 'gar_ncha', 'gar_nmot', 'gar_nfac']
+    raw_id_fields = ['rev_codi', 'loc_codi', 'art_codi']
+    readonly_fields = ['gar_fcre', 'gar_fedi', 'gar_fmod', 'gar_umod']
+
+    def save_model(self, request, obj, form, change):
+        # Si se cambia el estado desde el admin de Django, registrar quién y cuándo
+        if change and 'gar_esta' in form.changed_data:
+            from django.utils import timezone
+            obj.gar_fmod = timezone.now()
+            obj.gar_umod = request.user
+        super().save_model(request, obj, form, change)

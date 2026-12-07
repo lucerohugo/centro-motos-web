@@ -417,7 +417,7 @@ class Pedidos(models.Model):
     pov_cvta = models.BigIntegerField(blank=True, null=True, help_text="Confirmación venta")
     
     # Control Django
-    pov_fchc = models.DateTimeField(auto_now_add=True, help_text="Fecha creación")
+    pov_fchc = models.DateTimeField(auto_now_add=True, help_text="Fecha creación") 
     pov_fmod = models.DateTimeField(auto_now=True, help_text="Fecha modificación")
 
     ped_exp = models.BooleanField( #muestra si el pedido fue exportado a la bdf o no 
@@ -586,3 +586,103 @@ class ImportarDatos(models.Model):
 
     def __str__(self):
         return f"Importación {self.imp_codi} - {self.imp_fcre.strftime('%d/%m/%Y')}"
+
+
+#datos nuevos para pedidos de garantia
+# ================================================================
+# Garantia (Pedido de Garantia)
+# ==================================================================
+class Garantia(models.Model):
+    gar_codi = models.AutoField(primary_key=True)
+
+    # Revendedor que cargo el pedido (se completa solo con el usuario logueado)
+    rev_codi = models.ForeignKey(Revendedor, on_delete=models.SET_NULL, null=True, blank=True, related_name="garantias", help_text="Revendedor que cargó el pedido")
+
+    #encabezado
+    gar_fech = models.DateField(default=timezone.localdate, help_text="Fecha")
+    gar_conc = models.CharField(max_length=150, help_text="Concesionario")
+
+    #datos del  comprador
+    gar_nomb = models.CharField(max_length=150, help_text="Apellido y nombres")
+    gar_dire = models.CharField(max_length=200, blank=True, help_text="Dirección")
+    loc_codi = models.ForeignKey(Localidad, on_delete=models.SET_NULL, null=True, blank=True, related_name="garantias", help_text="Localidad (incluye provincia)")
+    gar_tele = models.CharField(max_length=20, blank=True, help_text="Teléfono")
+    gar_mail = models.EmailField(max_length=150, blank=True, help_text="Correo electrónico")
+    gar_fnac = models.DateField(null=True, blank=True, help_text="Fecha de nacimiento")
+    gar_ndoc = models.CharField(max_length=20, blank=True, help_text="Numero documento")
+
+    #datos del vehiculo
+    mar_codi = models.ForeignKey(Marca, on_delete=models.SET_NULL, null=True, blank=True, related_name="garantias", help_text="Marca")
+    art_codi = models.ForeignKey(Articulos, on_delete=models.SET_NULL, null=True, blank=True, related_name="garantias", help_text="Modelo")
+    col_codi = models.ForeignKey(Color, on_delete=models.SET_NULL, null=True, blank=True, related_name="garantias", help_text="Color del vehículo")
+    gar_nmot = models.CharField(max_length=100, blank=True, help_text="N° de motor")
+    gar_ncha = models.CharField(max_length=100, blank=True, help_text="N° de chasis")
+    gar_kilo = models.PositiveIntegerField(null=True, blank=True, help_text="Kilometraje actual")
+    gar_nfac = models.CharField(max_length=50, blank=True, help_text="N° de factura")
+
+    #detalle del reclamo
+    gar_piez = models.CharField(max_length=150, blank=True, help_text="Pieza con falla")
+    gar_cant = models.PositiveIntegerField(default=1, help_text="Cantidad")
+    col_piez = models.ForeignKey(Color, on_delete=models.SET_NULL, null=True, blank=True, related_name="garantias_pieza", help_text="Color de la pieza")
+    gar_obco = models.TextField(blank=True, help_text="Observacion del concesionario")
+    gar_obme = models.TextField(blank=True, help_text="Observacion del mecanico")
+
+    #imgenes / videos: ver GarantiaArchivo (varios archivos por seccion)
+
+    #dats del mecanico que intervino
+    gar_mnom = models.CharField(max_length=150, blank=True, help_text="Nombre del mecanico")
+    gar_mtel = models.CharField(max_length=20, blank=True, help_text="telefono mecanico")
+
+    #estado pedido garan
+    ESTADOS = [
+        ("PEN", "Pendiente"),
+        ("REV", "En revision"),
+        ("APR", "Aprobado"),
+        ("REC", "Rechazado"),
+    ]
+    gar_esta = models.CharField(max_length=3, choices=ESTADOS, default="PEN", help_text="Estado del reclamo")
+
+    # Auditoria
+    gar_fcre = models.DateTimeField(default=timezone.now, editable=False, help_text="Fecha y hora en que el revendedor cargó el pedido")
+    gar_fedi = models.DateTimeField(null=True, blank=True, editable=False, help_text="Última edición del revendedor")
+    gar_fmod = models.DateTimeField(null=True, blank=True, editable=False, help_text="Fecha y hora del último cambio de estado (Centro Motos)")
+    gar_umod = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, editable=False, related_name="garantias_modificadas", help_text="Usuario de Centro Motos que cambió el estado")
+
+    @property
+    def editable_por_revendedor(self):
+        """El revendedor solo puede editar mientras Centro Motos no lo procesó."""
+        return self.gar_esta == "PEN"
+
+    class Meta:
+        verbose_name = "Garantia"
+        verbose_name_plural = "Garantías"
+        ordering = ["-gar_fech", "-gar_codi"]
+
+    def __str__(self):
+        return f"Garantía {self.gar_codi} - {self.gar_nomb} ({self.gar_conc})"
+
+
+# ================================================================
+# Archivos de la garantia (varias fotos/videos por seccion)
+# ================================================================
+class GarantiaArchivo(models.Model):
+    TIPOS = [
+        ("FMOT", "Foto de motor o chasis"),
+        ("FGEN", "Foto de la moto vista general"),
+        ("FPIE", "Foto de la pieza dañada"),
+        ("VIDE", "Video demostrativo de falla"),
+        ("FSER", "Foto realización de service"),
+    ]
+
+    gaa_codi = models.AutoField(primary_key=True)
+    gar_codi = models.ForeignKey(Garantia, on_delete=models.CASCADE, related_name="archivos", help_text="Garantía")
+    gaa_tipo = models.CharField(max_length=4, choices=TIPOS, help_text="Sección")
+    gaa_arch = models.FileField(upload_to="garantias/%Y/%m/", help_text="Archivo")
+
+    class Meta:
+        verbose_name = "Archivo de garantía"
+        verbose_name_plural = "Archivos de garantía"
+        ordering = ["gar_codi", "gaa_tipo", "gaa_codi"]
+
+    def __str__(self):
+        return f"{self.get_gaa_tipo_display()} - Garantía {self.gar_codi_id}"

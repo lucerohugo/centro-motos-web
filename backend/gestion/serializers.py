@@ -3,7 +3,7 @@ from .models import (
     Provincia, Localidad, Marca, Rubro, Subrubro, Color, Comprobante,
     CondicionIva, Articulos, Revendedor, Stock, ConfirmacionVenta,
     Clientes, Pedidos, General, Usuario, FiltroRevendedor, ValorFiltroStock,
-    ImportarDatos
+    ImportarDatos, Garantia, GarantiaArchivo
 )
 
 
@@ -393,3 +393,102 @@ class ImportarDatosSerializer(serializers.ModelSerializer):
         """Retorna la cantidad de archivos cargados"""
         archivos = [obj.imp_dato1, obj.imp_dato2, obj.imp_dato3, obj.imp_dato4, obj.imp_dato5]
         return sum(1 for a in archivos if a)
+
+
+# ================================================================
+# GARANTÍAS
+# ================================================================
+class GarantiaArchivoSerializer(serializers.ModelSerializer):
+    gaa_tipo_nomb = serializers.CharField(source='get_gaa_tipo_display', read_only=True)
+
+    class Meta:
+        model = GarantiaArchivo
+        fields = ['gaa_codi', 'gaa_tipo', 'gaa_tipo_nomb', 'gaa_arch']
+
+
+class GarantiaSerializer(serializers.ModelSerializer):
+    archivos = GarantiaArchivoSerializer(many=True, read_only=True)
+    rev_nomb = serializers.CharField(source='rev_codi.rev_nomb', read_only=True, default=None)
+    loc_nomb = serializers.CharField(source='loc_codi.loc_nomb', read_only=True, default=None)
+    pci_nomb = serializers.CharField(source='loc_codi.pci_codi.pci_nomb', read_only=True, default=None)
+    mar_nomb = serializers.CharField(source='mar_codi.mar_nomb', read_only=True, default=None)
+    art_nomb = serializers.CharField(source='art_codi.art_nomb', read_only=True, default=None)
+    col_nomb = serializers.CharField(source='col_codi.col_nomb', read_only=True, default=None)
+    col_piez_nomb = serializers.CharField(source='col_piez.col_nomb', read_only=True, default=None)
+    gar_esta_nomb = serializers.CharField(source='get_gar_esta_display', read_only=True)
+    gar_umod_nomb = serializers.SerializerMethodField()
+    editable = serializers.BooleanField(source='editable_por_revendedor', read_only=True)
+
+    class Meta:
+        model = Garantia
+        fields = [
+            'gar_codi', 'rev_codi', 'rev_nomb',
+            # encabezado
+            'gar_fech', 'gar_conc',
+            # datos del comprador
+            'gar_nomb', 'gar_dire', 'loc_codi', 'loc_nomb', 'pci_nomb',
+            'gar_tele', 'gar_mail', 'gar_fnac', 'gar_ndoc',
+            # datos del vehículo
+            'mar_codi', 'mar_nomb', 'art_codi', 'art_nomb', 'col_codi', 'col_nomb',
+            'gar_nmot', 'gar_ncha', 'gar_kilo', 'gar_nfac',
+            # detalle del reclamo
+            'gar_piez', 'gar_cant', 'col_piez', 'col_piez_nomb', 'gar_obco', 'gar_obme',
+            # mecánico
+            'gar_mnom', 'gar_mtel',
+            # estado
+            'gar_esta', 'gar_esta_nomb', 'editable',
+            # auditoria
+            'gar_fcre', 'gar_fedi', 'gar_fmod', 'gar_umod_nomb',
+            # archivos
+            'archivos',
+        ]
+        # El estado lo cambia Centro Motos (panel admin), no el revendedor
+        read_only_fields = ['gar_codi', 'gar_esta', 'gar_fcre', 'gar_fedi', 'gar_fmod']
+        extra_kwargs = {
+            # Obligatorio al crear: lo manda el front con el revendedor logueado
+            'rev_codi': {'required': True, 'allow_null': False},
+        }
+
+    def get_gar_umod_nomb(self, obj):
+        u = obj.gar_umod
+        if not u:
+            return None
+        return u.get_full_name() or u.username
+
+    def _guardar_archivos(self, garantia):
+        """El front manda los archivos con la clave de la sección
+        (FMOT, FGEN, FPIE, VIDE, FSER), varios por clave."""
+        request = self.context.get('request')
+        if request is None:
+            return
+        for tipo, _ in GarantiaArchivo.TIPOS:
+            for archivo in request.FILES.getlist(tipo):
+                GarantiaArchivo.objects.create(gar_codi=garantia, gaa_tipo=tipo, gaa_arch=archivo)
+
+    def create(self, validated_data):
+        from django.db import transaction
+        with transaction.atomic():
+            garantia = super().create(validated_data)
+            self._guardar_archivos(garantia)
+        return garantia
+
+    def update(self, instance, validated_data):
+        """Edición del revendedor: actualiza datos, agrega archivos nuevos y
+        borra los indicados en 'eliminar_archivos' (lista de gaa_codi)."""
+        from django.db import transaction
+        from django.utils import timezone
+        request = self.context.get('request')
+        # El revendedor dueño del pedido no se puede cambiar
+        validated_data.pop('rev_codi', None)
+        with transaction.atomic():
+            garantia = super().update(instance, validated_data)
+            if request is not None:
+                ids = [i for i in request.data.getlist('eliminar_archivos') if str(i).isdigit()]                     if hasattr(request.data, 'getlist') else request.data.get('eliminar_archivos', [])
+                if ids:
+                    for archivo in garantia.archivos.filter(gaa_codi__in=ids):
+                        archivo.gaa_arch.delete(save=False)
+                        archivo.delete()
+            self._guardar_archivos(garantia)
+            garantia.gar_fedi = timezone.now()
+            garantia.save(update_fields=['gar_fedi'])
+        return garantia

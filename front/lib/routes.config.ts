@@ -53,6 +53,16 @@ export const ROUTES = {
   // Sección: Calculadora
   CALCULADORA: '/calculadora',
 
+  // Sección: Pedido de Garantía
+  PEDIDO_GARANTIA: '/pedido-garantia',
+
+  // Sección: Mis Garantías (estado de los pedidos de garantía del revendedor)
+  MIS_GARANTIAS: '/mis-garantias',
+
+  // Sección: Administración de Garantías (Centro Motos, usuario y clave de Django is_staff)
+  // - Ve los pedidos de garantía de todos los revendedores y cambia su estado
+  ADMIN_GARANTIAS: '/admin-garantias',
+
   // Sección: Importar Datos
   // - Cuentas Bancarias (imp_dato1)
   // - Financieras (imp_dato2)
