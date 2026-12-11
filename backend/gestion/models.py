@@ -615,7 +615,7 @@ class Garantia(models.Model):
     mar_codi = models.ForeignKey(Marca, on_delete=models.SET_NULL, null=True, blank=True, related_name="garantias", help_text="Marca")
     art_codi = models.ForeignKey(Articulos, on_delete=models.SET_NULL, null=True, blank=True, related_name="garantias", help_text="Modelo")
     col_codi = models.ForeignKey(Color, on_delete=models.SET_NULL, null=True, blank=True, related_name="garantias", help_text="Color del vehículo")
-    gar_nmot = models.CharField(max_length=100, blank=True, help_text="N° de motor")
+    gar_nmot = models.CharField(max_length=110, blank=True, help_text="N° de motor")
     gar_ncha = models.CharField(max_length=100, blank=True, help_text="N° de chasis")
     gar_kilo = models.PositiveIntegerField(null=True, blank=True, help_text="Kilometraje actual")
     gar_nfac = models.CharField(max_length=50, blank=True, help_text="N° de factura")
