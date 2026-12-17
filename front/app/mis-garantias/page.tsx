@@ -244,7 +244,7 @@ export default function MisGarantiasPage() {
         </div>
       </div>
 
-      {/* Detalle (solo lectura) */}
+      {/* Detalle (solo lecturaa) */}
       {detalle && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 md:p-8" onClick={() => setDetalle(null)}>
           <div className="w-full max-w-5xl rounded-xl border border-border bg-card shadow-lg" onClick={(e) => e.stopPropagation()}>
