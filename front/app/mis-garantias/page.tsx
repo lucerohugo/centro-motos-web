@@ -178,7 +178,7 @@ export default function MisGarantiasPage() {
             </div>
           ) : garantias.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground">
-              <p>No hay pedidos de garantía registrados</p>
+              <p>No hay pedidos de garantía registrados.</p>
             </div>
           ) : (
             <div className="overflow-x-auto -mx-4 md:mx-0">
