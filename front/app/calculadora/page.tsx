@@ -9,11 +9,11 @@ import { ROUTES } from "@/lib/routes.config"
 
 const COEFICIENTES: Record<number, number | null> = {
   1: 1, // sin recargo
-  3: 1.180, //recargo del 1,180
-  6: 1.220, //recargo del 2,220
-  9: 1.285, //recargo del 1,285
-  12: 1.38, //recargo del 1,38
-  18: 1.55, //recargo del 1,55
+  3: 1.15, // recargo del 15%
+  6: 1.2, // recargo del 20%
+  9: 1.26, // recargo del 26%
+  12: 1.32, // recargo del 32%
+  18: 1.42, // recargo del 42%
 }
 
 const CUOTAS = Object.keys(COEFICIENTES).map(Number)
@@ -73,7 +73,7 @@ export default function CalculadoraPage() {
             </h1>
           </div>
           <p className="mb-6 text-xs md:text-sm text-muted-foreground">
-            Tarjetas Visa o Mastercard Bancarizadas
+            Tarjetas Visa, Mastercard y American Express
           </p>
 
           <div className="flex flex-col gap-5">
